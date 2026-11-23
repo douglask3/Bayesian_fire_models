@@ -168,7 +168,6 @@ def make_variable_inputs(variable_obs, variable_mod, variable_out,
                          obs_dataset = "/Era5_derived-era5-single-levels-daily-statistics/", 
                          hadgem_start_year = 2023, npairs = 10,
                          randomise = False):
-    
     def make_region_input(region):
         
         def exp_files(experiment):
@@ -370,7 +369,7 @@ def make_all_variable_inputs(variables_obs   = ["vpd", "pr", 'hursmin',
     for vobs, vmod, vout, sco, scm, tran, invr in zip(variables_obs, variables_mod, 
                                                       variables_out, scales_obs, scales_mod, 
                                                       transformations, inverses): 
-        if vout == "tas_max":
+        if vout != "vpd":
             make_variable_inputs(vobs, vmod, vout, sco, scm, tran, invr, *args, **kw)
 
 if __name__=="__main__":
