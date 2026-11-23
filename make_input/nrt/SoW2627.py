@@ -9,6 +9,7 @@ from HadGEM_extract import *
 from make_er5_extra_vars import *
 from regrid_hyde import *
 from make_factual_counter import *
+from make_ConFLAME_inputs import *
 import pickle
 try:
     from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -38,6 +39,8 @@ def make_nrt_for_region(region_names, data_dir, shapeinfo):
         make_all_variable_inputs(datadir = out_dir, regions = region_names, 
                                  hadgem_start_year = start_year)
     
+    for region in region_names:
+        make_ConFLAME_inputs(data_dir, region, shapeinfo = shapeinfo)
     regrid_hyde_for_regions(region_names, data_dir) 
 
 
