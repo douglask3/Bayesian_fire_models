@@ -211,28 +211,39 @@ def combine_3d_cubes(cubes, region, files):
             cube = iris.util.new_axis(cube, time_coord)
     return final_cube
 
-def make_input(variable, region, dir, eg_file, start_year = 2002, shapefile_path = None):
+def make_ConFLAME_input(variable, region, dir, 
+                        shapeinfo = None, eg_file = "REGION_NAME/ERA5_Factual/tas_max.nc", 
+                        start_year = 2002):
     
     out_name, in_file, f_dir, cf_dir, varname, FUN = variable
 
     if not isinstance(FUN, list): 
         FUN = [None, FUN]
-
+    
     region = region.replace(' ', '_')
     eg_file = eg_file.replace('REGION_NAME', region)
-    eg_cube = iris.load_cube(eg_file)
+    
+    eg_cube = iris.load_cube(dir + eg_file)
     
     target_time_unit = eg_cube.coord('time').units
     eg_cube = eg_cube[0]
     
-    def make_subout(i_dir, o_dir, counter = False):
+    def make_subout(i_dir, o_dir, counter = False, stopTop = False):
+        if i_dir == 'None':
+            set_trace()
+        i_dir0 = i_dir 
         o_dir = dir.replace('nrt_raw', region) + '/nrt/' + o_dir
         def make_file(files, ens = None):
+            
             cubes = iris.load(files, varname)
             
             if len(cubes) == 1: 
                 cube = cubes[0]
             else:
+                #try:            
+                #    len(files[0].split('LI/LI_'))== 2
+                #except:
+                #    set_trace()1
                 if len(files[0].split('LI/LI_'))== 2:
                     new_cubes = []
                     for cube in cubes:
@@ -276,27 +287,36 @@ def make_input(variable, region, dir, eg_file, start_year = 2002, shapefile_path
             os.makedirs(os.path.dirname(out_file), exist_ok=True)  
             
             cube.data = np.nan_to_num(cube.data.filled(np.nan), nan=0)
-            if shapefile_path is not None:
-                cube = contrain_to_sow_shapefile(cube, shapefile_path, 
-                                                 region.replace('_', ' '))
+            for shinf in shapeinfo:
+                cube = shinf[0](cube, **shinf[1])
+            #set_trace()
+            #if shapefile_path is not None:
+            #    cube = contrain_to_sow_shapefile(cube, shapefile_path, 
+            #                                     region.replace('_', ' '))
             print(out_file)
             iris.save(cube, out_file)
             return cube
         
         sl = '/' if counter else ''
-        if i_dir[0] == '.' or i_dir[0] == '~' or i_dir[0] == '/':
-            if "HadGEM_land_frac" in i_dir:
-                sl = ''    
-            filename = i_dir + '/' + in_file + sl + '*'
+        if i_dir[0] == '.' or i_dir[0] == '~' or i_dir[0] == '/' or i_dir[0] == '_':    
+            dir0 = ''
+            if i_dir[0] == '_':
+                i_dir = i_dir[1:]
+        else:
+            dir0 = dir + region +'/'
+        if "HadGEM_land_frac" in i_dir:
+        #    sl = ''    
+            filename = i_dir + '/' + in_file + '*'# sl + '*'
         else:
             
             if in_file == 'tas' and not counter:
-                filename = dir + region +'/' + i_dir + '/' + in_file + '.nc'
+                filename = dir0 + i_dir + '/' + in_file + '.nc'
             else:
-                filename = dir + region +'/' + i_dir + '/' + in_file + sl + '*'
+                filename = dir0 + i_dir + '/' + in_file + sl + '*'
         
         files = sorted(glob.glob(filename, recursive = True))#[0:6]   
-        
+        if  len(files) == 0:
+            set_trace()
         if counter:
             cubes = [make_file(file, i) for i, file in enumerate(files)]
             o_file_mn = o_dir  + '_mean/' + out_name + '.nc'
@@ -313,11 +333,16 @@ def make_input(variable, region, dir, eg_file, start_year = 2002, shapefile_path
     
     print(in_file)
     print(f_dir)
+    print("YAYAYAYAYAYAY")
     make_subout(f_dir, 'factual')
-
     print(cf_dir)
-    if cf_dir is not None:
-        make_subout(cf_dir, 'counterfactual', True)
+    
+    print("WOWOWOWOW")
+    if cf_dir is not None and cf_dir != 'None':
+        try:
+            make_subout(cf_dir, 'counterfactual', True)
+        except:
+            set_trace()
     
     
 def dry_day(cube):
@@ -340,27 +365,12 @@ def cummulative_dry_day(cube):
     cube.rename('Cummlative dry days')
     return cube
 
-if __name__=="__main__":
-    dir = "data/data/driving_data2526/nrt_raw/"
+def make_ConFLAME_inputs(dir0, regions, 
+                         BA_dir = "_data/data", hadgem_veg_frac = "_data/data/HadGEM_land_frac/",
+                         Joeys_data_dir = None, 
+                         *args, **kw):
+    dir = dir0 + "/nrt_raw/"
     
-    shapefile_path = "data/data/driving_data2526/Focal_regions/SoW2526_Focal_MASTER_20260218.shp" 
-    regions = [
-               "Northwest Iberia",
-               "Midwestern Canadian Shield forests", 
-               "Chilean Temperate Forests and Matorral", 
-               "Southeast South Korea",  
-               "Scottish Highlands"
-               ]
-    
-    region = regions[0]
-    start_year = 2002
-    eg_file = "data/data/driving_data2526/nrt_raw/REGION_NAME/ERA5_Factual/pr.nc"
-
-    Joeys_data = "/data/users/douglas.kelley/Bayesian_fire_models/Joeys/SOW_FORCINGS/"
-    BA_dir = "/home/users/douglas.kelley/Bayesian_fire_models/data/data"
-    hadgem_veg_frac = "/home/users/douglas.kelley/" + \
-                      "Bayesian_fire_models/data/data/HadGEM_land_frac/"
-                #outname, inname, factual dir, count dir
     variables = [
                  #["vpd_mean", "vpd", "ERA5_Factual", "HadGEM_Counter", None,
                  # iris.analysis.MEAN],  
@@ -402,8 +412,6 @@ if __name__=="__main__":
                  ["veg_no_cf_log_HADGEM", "veg_log", hadgem_veg_frac + "/factual", 
                   "None", None,
                   iris.analysis.MEAN],
-                 ["LI", "LI/LI_*C*", Joeys_data, None, "litoti",    
-                  iris.analysis.MEAN],
                  ["burned_area", "burned_area_global.nc", BA_dir, "None", None,
                   iris.analysis.MEAN],
                  ["pr", "pr", "ERA5_Factual", "HadGEM_Counter", None,
@@ -433,27 +441,57 @@ if __name__=="__main__":
                  ["gust2_max", "WindGust2", "ERA5_Factual", "HadGEM_Counter", None,
                   iris.analysis.MAX],
                  ["hursmin_min", "hursmin", "ERA5_Factual", "HadGEM_Counter", None,
-                  iris.analysis.MIN],
+                  iris.analysis.MIN]
                  ]
-    yay = [    
-                 ["DFMC_Wood", "FUEL/DFMC_timemean_", Joeys_data, None, "DFMC_Wood",    
-                  iris.analysis.MEAN],
-                 ["DFMC_Foliage", "FUEL/DFMC_timemean_", Joeys_data, None, "DFMC_Foliage",  
-                  iris.analysis.MEAN],
-                 ["LAI", "VEG/month_lai_", Joeys_data, None, None, 
-                  iris.analysis.MEAN],
-                 ["lle_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "lle_pred", 
-                  iris.analysis.MEAN],
-                 ["lwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "lwo_pred", 
-                  iris.analysis.MEAN],
-                 ["dfo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "dfo_pred", 
-                  iris.analysis.MEAN],
-                 ["dwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "dwo_pred", 
-                  iris.analysis.MEAN],
-                 ["LFMC_high", "FUEL/LFMC_timemean_", Joeys_data, None, "LFMC_high",  
-                  iris.analysis.MEAN],
-                 ["LFMC_low", "FUEL/LFMC_timemean_", Joeys_data, None, "LFMC_low",  
-                  iris.analysis.MEAN]
-                 ]
+
+
     for variable in variables:
-        make_input(variable, region, dir, eg_file, start_year, shapefile_path)
+        make_ConFLAME_input(variable, regions, dir, *args, **kw)
+
+    if Joeys_data_dir is not None:
+        Joeys_variables = [ 
+                     ["LI", "LI/LI_*C*", Joeys_data, None, "litoti",    
+                      iris.analysis.MEAN],   
+                     ["DFMC_Wood", "FUEL/DFMC_timemean_", Joeys_data, None, "DFMC_Wood",    
+                      iris.analysis.MEAN],
+                     ["DFMC_Foliage", "FUEL/DFMC_timemean_", Joeys_data, None, "DFMC_Foliage",  
+                      iris.analysis.MEAN],
+                     ["LAI", "VEG/month_lai_", Joeys_data, None, None, 
+                      iris.analysis.MEAN],
+                     ["lle_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "lle_pred", 
+                      iris.analysis.MEAN],
+                     ["lwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "lwo_pred", 
+                      iris.analysis.MEAN],
+                     ["dfo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "dfo_pred", 
+                      iris.analysis.MEAN],
+                     ["dwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "dwo_pred", 
+                      iris.analysis.MEAN],
+                     ["LFMC_high", "FUEL/LFMC_timemean_", Joeys_data, None, "LFMC_high",  
+                      iris.analysis.MEAN],
+                     ["LFMC_low", "FUEL/LFMC_timemean_", Joeys_data, None, "LFMC_low",  
+                      iris.analysis.MEAN]
+                     ]
+
+
+    
+if __name__=="__main__":
+
+    shapefile_path = "data/data/driving_data2526/Focal_regions/SoW2526_Focal_MASTER_20260218.shp" 
+    regions = [
+               "Northwest Iberia",
+               "Midwestern Canadian Shield forests", 
+               "Chilean Temperate Forests and Matorral", 
+               "Southeast South Korea",  
+               "Scottish Highlands"
+               ]
+    
+    region = regions[0]
+    
+    eg_file = "data/data/driving_data2526/nrt_raw/REGION_NAME/ERA5_Factual/pr.nc"
+
+    Joeys_data = "/data/users/douglas.kelley/Bayesian_fire_models/Joeys/SOW_FORCINGS/"
+    BA_dir = "_data/data"
+    hadgem_veg_frac = "/home/users/douglas.kelley/" + \
+                      "Bayesian_fire_models/data/data/HadGEM_land_frac/"
+                #outname, inname, factual dir, count dir
+    
