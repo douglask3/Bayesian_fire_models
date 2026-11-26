@@ -11,11 +11,12 @@ from plot_maps import *
 
 from pdb import set_trace
 
-experiments = ["control", "Standard_0", "Standard_1", "Standard_2"]#, "Standard_3"]
+experiments = ["control", "Standard_0", "Standard_1", "Standard_2", "Standard_3", "Standard_4"]
 # Path
 path = "outputs/outputs/farpar_5control-3/samples/_9-frac_points_1e-05/baseline-/"
 path = "outputs/outputs/fapar_model/test4/samples/_9-frac_points_1e-14/baseline-/"
 path = "outputs/outputs/fapar_model/fapar/model_test_scaling3/samples/_6-frac_points_1e-14/baseline-/"
+path = "outputs/outputs/fapar_model/fapar/model-GLOBAL5/samples/_11-frac_points_1e-14/baseline-//"
 
 def plot_trend_hist(stand_cube, diffs_cube, name, levels, axes, axi):
     set_trace()
@@ -38,7 +39,7 @@ def plot_trend_map(p5_cube, p50_cube, p95_cube, prob_cube,
         )
     
     plot_map_sow(prob_cube, ax = axes[axi * 2 + 1], extend = 'neither', 
-                 levels = [0, 0.01, 0.05, 0.1, 0.9, 0.95, 0.99, 1], add_cbar = add_cbar)
+                 levels = [0, 0.05, 0.1, 0.25, 0.75, 0.9, 0.95, 1], add_cbar = add_cbar)
     
     if axi == 0:
         axes[1].text(
@@ -98,8 +99,14 @@ def Trend_first_vs_second(data):
     diff = second_mean - first_mean
     return diff
 
+def numpy_running_mean(arr, window = 12, axis = 0):
+
+    # Creates shape (3, 2, 3) -> window dimension is placed at the end (axis=-1)
+    windows = np.lib.stride_tricks.sliding_window_view(arr, window_shape=window, axis=axis)
+    return windows.mean(axis=axis-1)
 
 def Trend_linear_regrssion(data):
+    data = numpy_running_mean(data)
     time = np.arange(0, data.shape[0])/12
     slope = np.polyfit(time, data.reshape(len(time), -1), 1)[0]
     return slope.reshape(data.shape[1:])
@@ -112,8 +119,9 @@ def plot_experiment(experiment, axi, cmap, levels, plot_FUN, name, fig = None, a
     stand = []
     diffs = []
     trend = []
-    
+    files = files[0:10]
     for f in files:
+        print(f)
         cube = iris.load_cube(f)
         data = cube.data  # shape: (time, lat, lon)
         #if experiment != experiments[0]:
