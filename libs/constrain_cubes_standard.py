@@ -354,7 +354,8 @@ def contrain_to_sow_shapefile(cube, shp_filename, name, *args, **kw):
     
 
 def constrain_natural_earth(cube, Country = None, Continent = None, shpfilename = None, 
-                            shape_cat = 'admin_0_countries', constrain = True, *args, **kw):
+                            shape_cat = 'admin_0_countries', resolution = '110m',
+                            constrain = True, *args, **kw):
     """
     Constrains an Iris cube to a given continent using Natural Earth shapefiles.
 
@@ -377,7 +378,7 @@ def constrain_natural_earth(cube, Country = None, Continent = None, shpfilename 
         iris.cube.Cube: A new cube with data masked outside the specified continent or country.
     """
     if shpfilename is None:
-        shpfilename = shpreader.natural_earth(resolution='110m', category='cultural', 
+        shpfilename = shpreader.natural_earth(resolution = resolution, category = 'cultural', 
                                               name = shape_cat)
     # Load the shapefile
     countries = gp.read_file(shpfilename)
@@ -388,7 +389,10 @@ def constrain_natural_earth(cube, Country = None, Continent = None, shpfilename 
         geom = countries[countries['CONTINENT'].isin(Continent)].geometry.unary_union  
     else:
         if not isinstance(Country, list): Country = [Country]
-        geom = countries[countries['NAME'].isin(Country)].geometry.unary_union
+        try:
+            geom = countries[countries['NAME'].isin(Country)].geometry.unary_union
+        except:
+            geom = countries[countries['name'].isin(Country)].geometry.unary_union
     
     
     return contrain_to_shape(cube, geom, constrain)
@@ -475,8 +479,8 @@ def contrain_coords(cube, extent):
     longitude_constraint = iris.Constraint(longitude=lambda cell: extent[0] <= cell.point <= extent[1])
     latitude_constraint = iris.Constraint(latitude=lambda cell: extent[2] <= cell.point <= extent[3])
      
-    return cube.extract(longitude_constraint & latitude_constraint)
-
+    out = cube.extract(longitude_constraint & latitude_constraint)
+    return out
     
 def constrain_BR_biomes(cube, biome_ID):
     
