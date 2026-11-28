@@ -8,15 +8,10 @@ import iris.analysis
 import iris.coord_categorisation
 from pdb import set_trace
 
-
 import iris.quickplot as qplt
 import matplotlib.pyplot as plt
 
-
-
-def make_ENSO_cf(filename, variable_out, time_coord = "time", monthly = True):
-    cube = iris.load_cube(filename)
-    
+def add_time_coords(cube):
     try:
         iris.coord_categorisation.add_day_of_year(cube, time_coord, name="day_of_year")
     except:
@@ -29,7 +24,11 @@ def make_ENSO_cf(filename, variable_out, time_coord = "time", monthly = True):
         iris.coord_categorisation.add_year(cube, time_coord, name='year')
     except:
         pass
-    
+    return cube
+
+def make_ENSO_cf(filename, variable_out, time_coord = "time", monthly = True):
+    cube = iris.load_cube(filename)
+    cube = add_time_coords(cube)
     
     coord_clim  = 'month_number' if monthly else 'day_of_year'
     year_length = 12 if monthly else 365
@@ -43,7 +42,6 @@ def make_ENSO_cf(filename, variable_out, time_coord = "time", monthly = True):
     anomaly = cube.copy(data=cube.data / clim_data[doy_indices])
     anomaly.rename(f"{cube.name()}_anomaly")
     
-
     pi_frac_yr = 2*np.pi*cube.coord(coord_clim).points/year_length
     comps = np.array([np.ones(len(pi_frac_yr)),
                       np.sin(pi_frac_yr),
