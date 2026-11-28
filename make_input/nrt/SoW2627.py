@@ -18,7 +18,7 @@ except:
     pass
 
 
-def make_nrt_for_region(region_names, data_dir, shapeinfo):
+def make_nrt_for_region(region_names, data_dir, shapeinfo, make_cf = True, *args, **kw):
     
     out_dir = data_dir + "/nrt_raw/"
     if not isinstance(region_names, list):
@@ -29,18 +29,21 @@ def make_nrt_for_region(region_names, data_dir, shapeinfo):
     
     temp_dir = data_dir + "/hadgem_nrt2/"
     
+ 
     for start_year in start_years:
-        HadGEM_extract_variables(experiments, variables, start_year, dir, sub_dir,
-                          out_dir, temp_dir,
-                          region_names = region_names,
-                          shapeinfo = shapeinfo)
+        if make_cf:
+            HadGEM_extract_variables(experiments, variables, start_year, dir, sub_dir,
+                                     out_dir, temp_dir,
+                                     region_names = region_names,
+                                     shapeinfo = shapeinfo)
     
         
         make_all_variable_inputs(datadir = out_dir, regions = region_names, 
-                                 hadgem_start_year = start_year)
+                                 hadgem_start_year = start_year, make_cf = make_cf)
     
     for region in region_names:
-        make_ConFLAME_inputs(data_dir, region, shapeinfo = shapeinfo)
+        make_ConFLAME_inputs(data_dir, region, shapeinfo = shapeinfo, make_cf = make_cf,
+                             *args, **kw)
     regrid_hyde_for_regions(region_names, data_dir) 
 
 
@@ -54,11 +57,13 @@ def make_nrt_for_region_wrapper(kwargs):
         traceback.print_exc()
         return (kwargs, f"error: {e}")
 
-def make_nrt_inputs(data_dir, shapeinfo, regions):
+def make_nrt_inputs(data_dir, shapeinfo, regions, make_cf = True, Joeys_data_dir = None):
     if isinstance(regions, list):
         args_list = [dict(region=region,
                           data_dir = data_dir, 
-                          shapeinfo = shapeinfo) for region in regions]
+                          shapeinfo = shapeinfo,
+                          make_cf = make_cf,
+                          Joeys_data_dir = Joeys_data_dir) for region in regions]
 
         try:
             with get_context("spawn").Pool(processes=4) as pool:
@@ -67,18 +72,65 @@ def make_nrt_inputs(data_dir, shapeinfo, regions):
             for args in args_list:
                 make_nrt_for_region_wrapper(args)
     else:
-        make_nrt_for_region(regions, data_dir, shapeinfo)    
+        make_nrt_for_region(regions, data_dir, shapeinfo, 
+                             make_cf = make_cf, Joeys_data_dir = Joeys_data_dir)    
 
 if __name__=="__main__":  
     data_dir = "data/data/driving_data2627/"
+    Joeys_data_dir = "/data/users/douglas.kelley/Bayesian_fire_models/Joeys/SOW_FORCINGS/"
+    #########################
+    ## British Columbia ##
+    ########################
 
+    shapeinfo = [[contrain_coords, {"extent": [-142, -110, 47, 61]}],
+                 [constrain_natural_earth, {"shape_cat": "admin_1_states_provinces", 
+                                            "resolution": "50m", "Country": ["British Columbia"]}]]
+    regions = "British_Columbia"
+    #make_nrt_inputs(data_dir, shapeinfo, regions, make_cf = False)
+    #set_trace()
+    #########################
+    ## Victoria ##
+    ########################
 
+    shapeinfo = [[contrain_coords, {"extent": [139, 152, -40, -32]}],
+                 [constrain_natural_earth, {"shape_cat": "admin_1_states_provinces", 
+                                            "resolution": "10m", "Country": ['Victoria']}]]
+    regions = 'Victoria'
+    make_nrt_inputs(data_dir, shapeinfo, regions, make_cf = False,
+                    Joeys_data_dir = Joeys_data_dir)
+
+    ########################
+    ## Philippines ##
+    ########################
+    shapeinfo = [[contrain_coords, {"extent": [4, 21, 113, 130]}],
+                 [constrain_natural_earth, {"Country": ["Philippines"]}]]
+    regions = "Philippines2"
+    
+    make_nrt_inputs(data_dir, shapeinfo, regions, make_cf = False, 
+                    Joeys_data_dir = Joeys_data_dir)
+    set_trace()
+    ########################
+    ## Spain ##
+    ########################
+    shapeinfo = [[contrain_coords, {"extent": [-11, 6, 35, 45]}],
+                 [constrain_natural_earth, {"Country": ["Spain"]}]]
+    regions = "Spain"
+    
+    make_nrt_inputs(data_dir, shapeinfo, regions, make_cf = False)
+
+    ########################
+    ## Indonesia ##
+    ########################
     shapeinfo = [[contrain_coords, {"extent": [90, 145, -10, 10]}],
                  [constrain_natural_earth, {"Country": ["Indonesia"]}]]
     regions = "Indonesia"
     
     make_nrt_inputs(data_dir, shapeinfo, regions)
+    set_trace()
 
+    ########################
+    ## Europe ##
+    ########################
     Europe_counties = ["Norway", "France", "Sweden", "Belarus", "Ukraine", "Poland", "Austria", "Hungary", "Moldova", "Romania", "Lithuania", "Latvia", "Estonia", "Germany", "Bulgaria", "Greece", "Albania", "Croatia", "Switzerland", "Luxembourg", "Belgium", "Netherlands", "Portugal", "Spain", "Ireland", "Italy", "Denmark", "United Kingdom", "Iceland", "Slovenia", "Finland", "Slovakia", "Czechia", "Bosnia and Herz", "North Macedonia", "Serbia", "Montenegro", "Kosovo"]
     shapeinfo = [[contrain_coords, {"extent": [-25, 60, 32, 73]}],
                  [constrain_natural_earth, {"Country": Europe_counties}]]

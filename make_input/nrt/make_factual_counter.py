@@ -167,7 +167,7 @@ def make_variable_inputs(variable_obs, variable_mod, variable_out,
                          experiments = ["ALL", "NAT"], 
                          obs_dataset = "/Era5_derived-era5-single-levels-daily-statistics/", 
                          hadgem_start_year = 2023, npairs = 10,
-                         randomise = False):
+                         randomise = False, make_cf = True):
     def make_region_input(region):
         
         def exp_files(experiment):
@@ -178,22 +178,25 @@ def make_variable_inputs(variable_obs, variable_mod, variable_out,
             files = [file for file in files if str(hadgem_start_year) in file.split('/')[-1]]
                         
             return files
-        file_lists = [exp_files(experiment) for experiment in experiments]
-         
-        if randomise:
-            all_pairs = list(itertools.product(file_lists[0], file_lists[1]))
-        else: 
-            all_pairs = random.sample(list(zip(file_lists[0], file_lists[1])), npairs)
-        # Sample N unique pairs with replacement
         
-        exp_files = []
-        random.seed(42)
-        while len(exp_files) < npairs:
-            try:
-                exp_files.append(random.choice(all_pairs) + \
-                            (random.choice([2020, 2021, 2022, 2023,2024]),))
-            except:
-                set_trace()
+        if make_cf:
+            file_lists = [exp_files(experiment) for experiment in experiments]
+            
+            if randomise:
+                all_pairs = list(itertools.product(file_lists[0], file_lists[1]))
+            else: 
+                all_pairs = random.sample(list(zip(file_lists[0], file_lists[1])), npairs)
+            # Sample N unique pairs with replacement
+            
+            exp_files = []
+            random.seed(42)
+            while len(exp_files) < npairs:
+                try:
+                    exp_files.append(random.choice(all_pairs) + \
+                                (random.choice([2020, 2021, 2022, 2023,2024]),))
+                except:
+                    set_trace()
+        
         dir = datadir + region.replace(' ', '_')  + '/'  + obs_dataset + '/' + \
                 variable_obs + '/'
         files = os.listdir(dir)
@@ -215,103 +218,92 @@ def make_variable_inputs(variable_obs, variable_mod, variable_out,
         
         era5 = open_data(obs_file, scale_obs)
         era5.coord('valid_time').rename('time')
+        era50 = era5.copy() 
         #make_ENSO_cf(era5, obs_file, variable_out)
-        for i, exp_file in enumerate(exp_files):
-            ALL = open_data(exp_file[0], scale_mod)
-            NAT = open_data(exp_file[1], scale_mod)
-            [ALL, NAT] = constrain_to_common_time([ALL, NAT])
-            ALL, NAT = grab_year_info_hadgem(ALL, NAT, 2024)#exp_file[2])
-            
-            def map_exp(cube):
-                era5_cut, cube = cut_era5_hadgem_to_time(era5, cube)
-                cube = interplate_hadgem_to_era5_time(era5_cut, cube)
-                era5_cut, cube = crop_hadgem_era5_spatial_grids(era5_cut, cube)
-                yay = cube.copy()
-                #if variable_out == "dry_days": 
-                #    cube.data = pc_map(cube, era5_cut)
+        if make_cf:
+            for i, exp_file in enumerate(exp_files):
+                ALL = open_data(exp_file[0], scale_mod)
+                NAT = open_data(exp_file[1], scale_mod)
+                [ALL, NAT] = constrain_to_common_time([ALL, NAT])
+                ALL, NAT = grab_year_info_hadgem(ALL, NAT, 2024)#exp_file[2])
+                
+                def map_exp(cube):
+                    era5_cut, cube = cut_era5_hadgem_to_time(era5, cube)
+                    cube = interplate_hadgem_to_era5_time(era5_cut, cube)
+                    era5_cut, cube = crop_hadgem_era5_spatial_grids(era5_cut, cube)
                     
-                return cube, era5_cut
-            ALL, era5_cut = map_exp(ALL)
-            NAT, era5_cut = map_exp(NAT)
-            
-            if variable_out == "dry_days": 
-                '''
-                icc.add_month_number(ALL, 'time')
-                icc.add_month_number(NAT, 'time')
-                icc.add_month_number(era5_cut, 'time')
+                    return cube, era5_cut
+                ALL, era5_cut = map_exp(ALL)
+                NAT, era5_cut = map_exp(NAT)
                 
-                ALL = ALL.aggregated_by('month_number', iris.analysis.MEAN)
-                NAT = NAT.aggregated_by('month_number', iris.analysis.MEAN)
-                set_trace()
-                era5M = era5_cut.aggregated_by('month_number', iris.analysis.MEAN)
-                for mn in era5M.coord('month_number').points:     
-                    test = NAT[mn].data < ALL[mn].data
-                    correct = NAT[mn].data[test]/ALL[mn].data[test]
-                    set_trace()        
-
-                test = ~test
-                correct.data[test] = ALL.data[test]/NAT.data[test]
-                '''
-                ALL = ALL.collapsed('time', iris.analysis.MEAN)
-                NAT = NAT.collapsed('time', iris.analysis.MEAN)
-                cf = era5_cut.copy()
-                correct = ALL.data.copy()
-                test = NAT.data < ALL.data
-                correct[~test] =1.0
-                correct[test] = NAT.data[test]/ALL.data[test]
-
-                rand = np.random.rand(*cf.data.shape)
-                keep_mask = rand < correct
-                cf.data = cf.data & keep_mask
+                if variable_out == "dry_days": 
+                    ALL = ALL.collapsed('time', iris.analysis.MEAN)
+                    NAT = NAT.collapsed('time', iris.analysis.MEAN)
+                    cf = era5_cut.copy()
+                    correct = ALL.data.copy()
+                    test = NAT.data < ALL.data
+                    correct[~test] =1.0
+                    correct[test] = NAT.data[test]/ALL.data[test]
+    
+                    rand = np.random.rand(*cf.data.shape)
+                    keep_mask = rand < correct
+                    cf.data = cf.data & keep_mask
                 
-                test = ~test
-                correct[~test] = 1.0
-                correct[test] =     ALL.data[test]/NAT.data[test]
-                keep_mask = rand < correct
-                cf.data = ~(~cf.data & keep_mask)
+                    test = ~test
+                    correct[~test] = 1.0
+                    correct[test] =     ALL.data[test]/NAT.data[test]
+                    keep_mask = rand < correct
+                    cf.data = ~(~cf.data & keep_mask)
                 
                 
-            else:
-                #correct = NAT.copy()
-                #correct.data = correct.data - ALL.data
-            
-                cf = era5_cut.copy()
-                cf.data += NAT.data - ALL.data
+                else:
+                    #correct = NAT.copy()
+                    #correct.data = correct.data - ALL.data
+                
+                    cf = era5_cut.copy()
+                    cf.data += NAT.data - ALL.data
              
-            #cf_blank, correct = cut_era5_hadgem_to_time(era5, correct)
-            #correct = interplate_hadgem_to_era5_time(cf_blank, correct)
+                #cf_blank, correct = cut_era5_hadgem_to_time(era5, correct)
+                #correct = interplate_hadgem_to_era5_time(cf_blank, correct)
+                
+                #cf_blank, correct = crop_hadgem_era5_spatial_grids(cf_blank, correct)
+                era5_f, nn = crop_hadgem_era5_spatial_grids(era5, cf)
             
-            #cf_blank, correct = crop_hadgem_era5_spatial_grids(cf_blank, correct)
-            era5_f, nn = crop_hadgem_era5_spatial_grids(era5, cf)
-            
+                if inverse is not None:
+                    era5_f.data = inverse(era5_f.data)
+                    cf.data = inverse(cf.data)
+                
+                if variable_out == "pr":
+                    ALL_pr = open_data(exp_file[0], scale_mod, False)
+                    NAT_pr = open_data(exp_file[1], scale_mod, False)
+                    corr = np.nansum(inverse(era5_cut.data))/np.nansum(cf.data)
+                    cons = np.nansum(ALL_pr.data)/np.nansum(NAT_pr.data)
+                    print(cons/corr)
+                    cf.data = cf.data * cons/corr
+                    #set_trace()
+                #if variable_out == "dry_days":
+                #    set_trace()          
+                out_file = exp_file[0].replace(variable_mod, variable_out)
+                print(out_file)
+                factual_file = out_file.replace(experiments[0], 'Factual')
+                factual_file = factual_file.replace('HadGEM', 'ERA5')
+                factual_file = '/'.join(factual_file.split('/')[:-1]) + '.nc'
+                counter_file = out_file.replace(experiments[0], 'Counter')
+                counter_file = '/'.join(counter_file.split('/')[:-1]) + '/ens-' + str(i)  + '.nc'
+                if not os.path.isfile(factual_file) or True:
+                    os.makedirs(os.path.dirname(ifactual_file), exist_ok=True)
+                    iris.save(era5_f, factual_file)
+                
+                os.makedirs(os.path.dirname(counter_file), exist_ok=True)
+                iris.save(cf, counter_file)
+        else:
             if inverse is not None:
-                era5_f.data = inverse(era5_f.data)
-                cf.data = inverse(cf.data)
-            
-            if variable_out == "pr":
-                ALL_pr = open_data(exp_file[0], scale_mod, False)
-                NAT_pr = open_data(exp_file[1], scale_mod, False)
-                corr = np.nansum(inverse(era5_cut.data))/np.nansum(cf.data)
-                cons = np.nansum(ALL_pr.data)/np.nansum(NAT_pr.data)
-                print(cons/corr)
-                cf.data = cf.data * cons/corr
-                #set_trace()
-            #if variable_out == "dry_days":
-            #    set_trace()          
-            out_file = exp_file[0].replace(variable_mod, variable_out)
-            print(out_file)
-            factual_file = out_file.replace(experiments[0], 'Factual')
-            factual_file = factual_file.replace('HadGEM', 'ERA5')
-            factual_file = '/'.join(factual_file.split('/')[:-1]) + '.nc'
-            counter_file = out_file.replace(experiments[0], 'Counter')
-            counter_file = '/'.join(counter_file.split('/')[:-1]) + '/ens-' + str(i)  + '.nc'
-            if not os.path.isfile(factual_file) or True:
-                os.makedirs(os.path.dirname(factual_file), exist_ok=True)
-                iris.save(era5_f, factual_file)
-            
-            os.makedirs(os.path.dirname(counter_file), exist_ok=True)
-            iris.save(cf, counter_file)
-        
+                era5.data = inverse(era5.data)
+            out_file = datadir + region.replace(' ', '_') +  \
+                    '/ERA5_Factual/' + variable_out + '.nc'
+            os.makedirs(os.path.dirname(out_file), exist_ok=True)
+            iris.save(era5, out_file)
+    
     [make_region_input(region) for region in regions] 
 
 def dry_dayx(x, thresh = 0.1):
