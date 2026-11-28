@@ -1,10 +1,10 @@
 #!/bin/bash -l
-#SBATCH --mem=10000M
+#SBATCH --mem=20000M
 #SBATCH --ntasks=10                     # Number of nodes
 #SBATCH --output=outputs/ConFLAME_output_%j.txt         # Output file (%j expands to job ID)
 #SBATCH --error=outputs/ConFLAME_error_%j.txt           # Error file (%j expands to job ID)
-#SBATCH --time=1:00:00  
-#SBATCH --partition=cpu#-long
+#SBATCH --time=24:00:00  
+#SBATCH --partition=cpu-long
 
 #python make_input/isimip/sow2526.py
 #python make_input/isimip/global.py
