@@ -362,7 +362,7 @@ def run_experiment(training_namelist, namelist, control_direction,
                 limitation_types_funs += [Potential_climateology_limitation]
             if ltype == 'sensitivity':
                 limitation_types_funs += [Sensitivity_limitation]
-<<<<<<< HEAD
+        
         if controls_to_plot is not None:
             if control_names is None or len(control_names) < len(controls_to_plot): 
                 control_names = [srt(i) for i in controls_to_plot]
