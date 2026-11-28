@@ -1,3 +1,9 @@
+import sys
+sys.path.append('libs/')
+sys.path.append('src/attribution/')
+sys.path.append('src/train/')
+sys.path.append('src/evaluate/')
+
 from train import *
 from evaluate import *
 from iris_plus import add_bounds
@@ -8,12 +14,6 @@ import cftime
 import matplotlib.pyplot as plt
 
 import datetime
-
-import sys
-sys.path.append('libs/')
-sys.path.append('src/attribution/')
-sys.path.append('src/train/')
-sys.path.append('src/evaluate/')
 
 from climtatology_difference import *
 from above_percentile_mean import *
@@ -29,8 +29,8 @@ except:
 
 def call_eval(training_namelist, namelist,
               control_run_name, extra_params = None, run_only = True, 
-              test_eg_cube = False, *args, **kw):
-    
+              test_eg_cube = False, yay = None, *args, **kw):
+    #set_trace()
     return evaluate_MaxEnt_model_from_namelist(training_namelist, namelist,
                                                run_only = run_only, 
                                                control_run_name = control_run_name,
@@ -261,7 +261,8 @@ def run_experiment(training_namelist, namelist, control_direction,
                    control_names, control_colours, plot_control_maps,
                    output_dir, output_file, fig_dir, 
                    name = '', time_series_percentiles = None, 
-                   limitation_types = None, controls_to_plot = None,*args, **kws):
+                   limitation_types = None, controls_to_plot = None, var_lims_to_plot = None,
+                   *args, **kws):
     
     if "baseline" in name: 
         run_only = False
@@ -317,9 +318,9 @@ def run_experiment(training_namelist, namelist, control_direction,
                                        out_dir_ts,
                                        cube_assess = Control[0], grab_old = grab_old)
     
-    if limitation_types is not None and controls_to_plot is not None:
-        if control_names is None: 
-            control_names = [srt(i) for i in controls_to_plot]
+
+    if limitation_types is not None:
+        
         limitation_types_funs = []
         for ltype in limitation_types:
             if ltype == 'standard':
@@ -328,27 +329,30 @@ def run_experiment(training_namelist, namelist, control_direction,
                 limitation_types_funs += [Potential_limitation]
             if ltype == 'potential_climateology':
                 limitation_types_funs += [Potential_climateology_limitation]
-         
-        for ltype, FUN in zip(limitation_types,limitation_types_funs):
-            limitation = [FUN(training_namelist, namelist, i, 
-                          name, control_direction, *args, 
-                          Y = Y, X = X, lmask = lmask, scalers = scalers, 
-                              cube_assess = Control[0], **kws) \
-                        for i in controls_to_plot]
+        if controls_to_plot is not None:
+            if control_names is None or len(control_names) < len(controls_to_plot): 
+                control_names = [srt(i) for i in controls_to_plot]
+            control_names = control_names[0:len(controls_to_plot)]
+            for ltype, FUN in zip(limitation_types,limitation_types_funs):
+                limitation = [FUN(training_namelist, namelist, i, 
+                              name + '/' + cname, control_direction, *args,
+                              Y = Y, X = X, lmask = lmask, scalers = scalers, 
+                                  cube_assess = Control[0], **kws) \
+                            for i, cname in zip(controls_to_plot, control_names)]
+                
+                if plot_control_maps:
+                    plot_ensemble_maps(limitation, titles = control_names,
+                                       control_colours = control_colours,
+                                       output_path = fig_dir + \
+                                                ltype + 'controls_maps.png')
+                
+                limitation_TS = np.array([make_both_time_series(time_series_percentiles, \
+                                                            cube, \
+                                                            ltype + '-' + name, out_dir_ts, \
+                                                            grab_old = grab_old) \
+                                   for cube, name in zip(limitation, control_names)])
             
-            if plot_control_maps:
-                plot_ensemble_maps(limitation, titles = control_names,
-                                   control_colours = control_colours,
-                                   output_path = fig_dir + \
-                                            ltype + 'controls_maps.png')
-            
-            limitation_TS = np.array([make_both_time_series(time_series_percentiles, \
-                                                        cube, \
-                                                        ltype + '-' + name, out_dir_ts, \
-                                                        grab_old = grab_old) \
-                               for cube, name in zip(limitation, control_names)])
-        
-    open(temp_file, 'a').close() 
+        open(temp_file, 'a').close() 
 
     
 
@@ -492,7 +496,8 @@ def run_ConFire(namelist):
             models = select_from_info('experiment_model')
             controls_to_plot = select_from_info('controls_to_plot', 
                                                  range(len(control_direction)))
-            
+            var_lims_to_plot  = select_from_info('var_lims_to_plot', None)
+
             experiment_dirs = find_replace_period_model(experiment_dirs, experiments, periods)
             experiment_names = find_replace_period_model(experiment_names, experiments, periods)
             dir_filter = np.array([[dir, name] for dir, name in \
@@ -525,6 +530,7 @@ def run_ConFire(namelist):
                           time_series_percentiles=time_series_percentiles,
                           limitation_types = limitation_types, 
                           controls_to_plot = controls_to_plot,
+                          var_lims_to_plot = var_lims_to_plot,
                           dir=dir,
                           experiment_type = expt,
                           y_filen=yfile,
