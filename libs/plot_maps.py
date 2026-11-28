@@ -115,14 +115,25 @@ def plot_annual_mean(cube, levels = None, cmap = 'gradient_hues', plot_name = No
     if plot_name is not None: aa.long_name = plot_name
     if scale is not None: aa.data = aa.data * scale
     if levels is None:
-        lower_bound = 10**(math.floor(math.log10(np.nanmax(aa.data))) -3)
+        try:
+            lower_bound = 10**(math.floor(math.log10(np.nanmax(aa.data))) -3)
+        except:
+            lower_bound = 0.0
+            #print(aa.data)
+            #print(len(aa.data))
+            #print(np.nanmax(aa.data))
+            #print(np.nanmin(aa.data))
+            #set_trace()
+
+            
         levels = auto_pretty_levels(aa.data[np.abs(aa.data) > lower_bound], n_levels=7, ignore_v = 0.0)
         if levels.min() > 0.0:
             levels = np.append(0, levels)
     
     ax = plt.subplot(Nrows, Ncols, plot_n, projection = ccrs.Robinson())
     
-    plot_map_sow(aa, plot_name,  cmap = SoW_cmap[cmap], levels=levels, ax=ax,  cbar_label = "", add_cbar = colourbar, *args, **kw)
+    plot_map_sow(aa, plot_name,  cmap = SoW_cmap[cmap], levels=levels, ax=ax,  
+                 cbar_label = "", add_cbar = colourbar, *args, **kw)
     
     #plot_lonely_cube(aa, Nrows, Ncols, plot_n, levels = levels, cmap = cmap, 
     #                 colourbar = colourbar, grayMask = True, *args, **kw)
@@ -478,6 +489,7 @@ def get_cube_extent(cube):
     lat_max = cube.coord('latitude').points.max()
     return [lon_min, lon_max, lat_min, lat_max]
 
+
 def set_up_sow_plot_windows(n_rows, n_cols, eg_cube, extent = None, figsize = None, 
                             size_scale = 4, flatten = True, transpose = False,
                             oma = [0.5, 0.1, 0.25, 0.1],
@@ -533,8 +545,7 @@ def set_up_sow_plot_windows(n_rows, n_cols, eg_cube, extent = None, figsize = No
         ratio = (extent[3] - extent[2])/(extent[1] - extent[0])*1.1
         figsize = (n_cols*size_scale, n_rows * size_scale * ratio)
         print("Automated figure size: " + str(figsize))
-        
-    #set_trace()
+    
     if oma is not None:
         figsize = (figsize[0] + oma[1] + oma[3], figsize[1] + oma[0] + oma[2])
         
@@ -555,6 +566,7 @@ def set_up_sow_plot_windows(n_rows, n_cols, eg_cube, extent = None, figsize = No
     
     if transpose: axes = np.transpose(axes)
     #set_trace()
+
     try:
         for ax in axes.flat:
             ax.set_extent(extent, crs=ccrs.PlateCarree())
@@ -826,6 +838,7 @@ def plot_map_sow(cube, title='', contour_obs=None, scatter_obs = None,
                                 pad=0.05)
             cbar.ax.set_yticklabels(tick_labels) 
         else:
+
             divider = make_axes_locatable(ax)
             side = "right" if cbar_orientation == "vertical" else "bottom"
             cax = divider.append_axes(side, size=0.08, pad=0.32, axes_class=plt.Axes)
@@ -841,6 +854,7 @@ def plot_map_sow(cube, title='', contour_obs=None, scatter_obs = None,
             #                    pad=0.15, shrink=1.0, aspect=40)
             
             if tick_labels is not None: cbar.set_ticklabels(tick_labels)
+
         cbar.set_label(cbar_label, labelpad=10, loc='center')
         cbar.ax.xaxis.set_label_position('top')
         if cbar_lab_rotate != 0:

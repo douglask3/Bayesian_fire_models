@@ -1,6 +1,19 @@
 import multiprocessing as mp
 #mp.set_start_method('forkserver')
 mp.set_start_method("spawn", force=True)
+try:
+
+    job_id = os.environ.get("SLURM_JOB_ID", "interactive")
+    pytensor_dir = os.path.join(
+        os.environ["TMPDIR"], "pytensor"
+    )
+    
+    os.makedirs(pytensor_dir, exist_ok=True)
+    
+    os.environ["PYTENSOR_FLAGS"] = f"compiledir={pytensor_dir}"
+except:
+    pass
+from warnings import warn
 
 import os
 
@@ -107,7 +120,7 @@ def fit_MaxEnt_probs_to_data(Y, X, CA = None,
     Returns:
         pymc traces, returned and saved to [out_dir]/[filneame]-[metadata].nc
     """
-
+    
     trace_callback = None
     try:
         if "SLURM_JOB_ID" in os.environ:
@@ -130,10 +143,13 @@ def fit_MaxEnt_probs_to_data(Y, X, CA = None,
     
     with pm.Model() as max_ent_model:
         priors, link_priors = set_priors(priors, X)
-        preds = prior_predictive_check(model_class, X, Y, priors, n_samples=200)
-        plot_prior_predictive(preds, Y)
-        plt.savefig(dir_outputs + 'figs/prior_predictive.png')
-        plt.clf()
+        try:
+            preds = prior_predictive_check(model_class, X, Y, priors, n_samples=200)
+            plot_prior_predictive(preds, Y)
+            plt.savefig(dir_outputs + 'figs/prior_predictive.png')
+            plt.clf()
+        except:
+            warn("prior predctive failed")
         ## run model
         
         model = model_class(priors, inference = True)
@@ -146,7 +162,7 @@ def fit_MaxEnt_probs_to_data(Y, X, CA = None,
 
         ## define error measurement
         if CA is not None: CA = CA.data
-        
+         
         error = link_func_class().obs_given_(prediction, Y, CA, [*link_priors.values()])
               
         ## sample model
