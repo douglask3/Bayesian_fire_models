@@ -213,7 +213,7 @@ def combine_3d_cubes(cubes, region, files):
 
 def make_ConFLAME_input(variable, region, dir, 
                         shapeinfo = None, eg_file = "REGION_NAME/ERA5_Factual/tas_max.nc", 
-                        start_year = 2002):
+                        start_year = 2002, make_cf = True):
     
     out_name, in_file, f_dir, cf_dir, varname, FUN = variable
 
@@ -287,8 +287,12 @@ def make_ConFLAME_input(variable, region, dir,
             os.makedirs(os.path.dirname(out_file), exist_ok=True)  
             
             cube.data = np.nan_to_num(cube.data.filled(np.nan), nan=0)
+            cube0 = cube.copy()
             for shinf in shapeinfo:
-                cube = shinf[0](cube, **shinf[1])
+                try:
+                    cube = shinf[0](cube, **shinf[1])
+                except:
+                    set_trace()
             #set_trace()
             #if shapefile_path is not None:
             #    cube = contrain_to_sow_shapefile(cube, shapefile_path, 
@@ -338,7 +342,7 @@ def make_ConFLAME_input(variable, region, dir,
     print(cf_dir)
     
     print("WOWOWOWOW")
-    if cf_dir is not None and cf_dir != 'None':
+    if make_cf and (cf_dir is not None and cf_dir != 'None'):
         try:
             make_subout(cf_dir, 'counterfactual', True)
         except:
@@ -370,7 +374,7 @@ def make_ConFLAME_inputs(dir0, regions,
                          Joeys_data_dir = None, 
                          *args, **kw):
     dir = dir0 + "/nrt_raw/"
-    
+    set_trace()
     variables = [
                  #["vpd_mean", "vpd", "ERA5_Factual", "HadGEM_Counter", None,
                  # iris.analysis.MEAN],  
@@ -449,28 +453,31 @@ def make_ConFLAME_inputs(dir0, regions,
         make_ConFLAME_input(variable, regions, dir, *args, **kw)
 
     if Joeys_data_dir is not None:
-        Joeys_variables = [ 
-                     ["LI", "LI/LI_*C*", Joeys_data, None, "litoti",    
+        variables = [ 
+                     ["LI", "LI/LI_*C*", Joeys_data_dir, None, "litoti",    
                       iris.analysis.MEAN],   
-                     ["DFMC_Wood", "FUEL/DFMC_timemean_", Joeys_data, None, "DFMC_Wood",    
+                     ["DFMC_Wood", "FUEL/DFMC_timemean_", Joeys_data_dir, None, "DFMC_Wood",    
                       iris.analysis.MEAN],
-                     ["DFMC_Foliage", "FUEL/DFMC_timemean_", Joeys_data, None, "DFMC_Foliage",  
+                     ["DFMC_Foliage", "FUEL/DFMC_timemean_", Joeys_data_dir, None, "DFMC_Foliage",  
                       iris.analysis.MEAN],
-                     ["LAI", "VEG/month_lai_", Joeys_data, None, None, 
+                     ["LAI", "VEG/month_lai_", Joeys_data_dir, None, None, 
                       iris.analysis.MEAN],
-                     ["lle_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "lle_pred", 
+                     ["lle_pred", "FUEL/Fuel_pred_clip_", Joeys_data_dir, None, "lle_pred", 
                       iris.analysis.MEAN],
-                     ["lwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "lwo_pred", 
+                     ["lwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data_dir, None, "lwo_pred", 
                       iris.analysis.MEAN],
-                     ["dfo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "dfo_pred", 
+                     ["dfo_pred", "FUEL/Fuel_pred_clip_", Joeys_data_dir, None, "dfo_pred", 
                       iris.analysis.MEAN],
-                     ["dwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data, None, "dwo_pred", 
+                     ["dwo_pred", "FUEL/Fuel_pred_clip_", Joeys_data_dir, None, "dwo_pred", 
                       iris.analysis.MEAN],
-                     ["LFMC_high", "FUEL/LFMC_timemean_", Joeys_data, None, "LFMC_high",  
+                     ["LFMC_high", "FUEL/LFMC_timemean_", Joeys_data_dir, None, "LFMC_high",  
                       iris.analysis.MEAN],
-                     ["LFMC_low", "FUEL/LFMC_timemean_", Joeys_data, None, "LFMC_low",  
+                     ["LFMC_low", "FUEL/LFMC_timemean_", Joeys_data_dir, None, "LFMC_low",  
                       iris.analysis.MEAN]
                      ]
+    
+        for variable in variables:
+            make_ConFLAME_input(variable, regions, dir, *args, **kw)
 
 
     
