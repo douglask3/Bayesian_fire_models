@@ -100,9 +100,9 @@ Each parameter is set using `parameter_name:: parameter_value'. "parameter_name"
 | `cmap`                  | Colormap for plots                                            | Yes        | `'OrRd'`  |
 | `dcmap`                 | Differential colormap for plots                               | Yes        | `'RdBu_r'` |
 | `limitation_types`      | The type of limitations that will be outputed                 | No         | current options are: `'standard'`, `'potential'`, `'potential_climateology'` |
-| `controls_to_plot`      | which control ids to analyes and plot                               | No        | `[0, 1]` |
+| `controls_to_plot`      | which control ids to analyes and plot                         | No        | `[0, 1]` |
 | `time_series_percentiles`| The percentile of BA of which to produce time series ocer (i.e 95.0 analysised gridcells with top 5% BA only) | No        | `[0.0, 95.0]` |
-
+| `plot_evaluation_plots` | should evaluation plots be drawn. Default: `True`             | No | `True` |
 
 ## Model options
 ConFire and ConFLAME are working. FLAME works in the original repo: [https://github.com/malu-barbosa/FLAME](https://github.com/malu-barbosa/FLAME) but is untested here. Others are under development
