@@ -92,7 +92,7 @@ def Potential_limitation(training_namelist, namelist,
     outs = [for_realization(r) for r in range(Control.shape[0])]
     outs = iris.cube.CubeList(outs).merge_cube()
     
-    return  [outs]
+    return  outs
 
 def Potential_climateology_limitation(training_namelist, namelist,
                         controlID, name, control_direction, *args, **kws):   
@@ -138,7 +138,7 @@ def Potential_climateology_limitation(training_namelist, namelist,
     outs = [for_realization(r) for r in range(Control.shape[0])]
     outs = iris.cube.CubeList(outs).merge_cube()
     
-    return [outs]
+    return outs
 
  
 def Sensitivity_limitation(training_namelist, namelist,
@@ -176,7 +176,7 @@ def Sensitivity_limitation(training_namelist, namelist,
     outs = [for_realization(r) for r in range(Plus.shape[0])]
     outs = iris.cube.CubeList(outs).merge_cube()
     
-    return [outs]
+    return outs
  
 def make_time_series(cube, name, output_path, percentile = None, cube_assess = None, 
                      grab_old = False, *args, **kw):
@@ -530,16 +530,14 @@ def run_ConFire(namelist):
 
         controls_to_plot = select_from_info('controls_to_plot', 
                                             range(len(control_direction)))
+        var_lims_to_plot  = select_from_info('var_lims_to_plot', None)
+
         if experiments is not None:
 
             experiment_dirs  = select_from_info('experiment_dir')
             experiment_names = select_from_info('experiment_names')
             periods = select_from_info('experiment_period')
             models = select_from_info('experiment_model')
-            
-            controls_to_plot = select_from_info('controls_to_plot', 
-                                                 range(len(control_direction)))
-            var_lims_to_plot  = select_from_info('var_lims_to_plot', None)
              
             experiment_dirs = find_replace_period_model(experiment_dirs, experiments, 
                                                         periods)
