@@ -21,6 +21,13 @@ from plot_maps import *
 from plot_multimaps import *
 from attribution import *
 import pickle
+
+def intList_to_str(i, sep = '_'):
+    out = str(i)
+    out = out.replace('[', '').replace(']', '')
+    out = out.replace(', ', sep).replace(',', sep)
+    return out 
+
 try:
     from concurrent.futures import ProcessPoolExecutor, as_completed
     from multiprocessing import get_context
@@ -36,35 +43,55 @@ def call_eval(training_namelist, namelist,
                                                control_run_name = control_run_name,
                                                extra_params = extra_params, 
                                                test_eg_cube = test_eg_cube, *args, **kw)
-    
+
+def set_vars_to_medium(controlID, X, invert = False):
+    if isinstance(controlID, int):
+        controlID = [controlID]
    
+    if invert:
+        controlID = [i for i in range(X.shape[1]) if i not in set([1,12])]
+    for id in controlID:
+        X[:,id] = np.percentile(X, 0.5)
+    return X
+
 def Standard_limitation(training_namelist, namelist,
-                        controlID, name, control_direction, *args, **kws):  
+                        controlID, name, control_direction, by_variable = False, 
+                        *args, **kws):  
+    if  by_variable:
+        kws['X'] = set_vars_to_medium(controlID, kws['X'], True)
+        extra_params = None
+    else:  
+        control_Directioni = np.array(control_direction.copy())
+        control_Directioni[:] = 0.0
+        control_Directioni[controlID] = control_direction[controlID]
     
-    control_Directioni = np.array(control_direction.copy())
-    control_Directioni[:] = 0.0
-    control_Directioni[controlID] = control_direction[controlID]
-    
-    extra_params = {"control_Direction": control_Directioni}
+        extra_params = {"control_Direction": control_Directioni}
     
     return call_eval(training_namelist, namelist,
-                     name + '/Standard_'+ str(controlID), extra_params, hyper = False,
+                     name + '/Standard', extra_params, 
+                     hyper = False,
                      *args, **kws)
 
 
 def Without_limitation(training_namelist, namelist,
-                        controlID, name, control_direction, *args, **kws):   
-    control_Directioni = np.array(control_direction.copy())
-    control_Directioni[controlID] = 0.0
-    
-    extra_params = {"control_Direction": control_Directioni}
+                        controlID, name, control_direction, by_variable = False, 
+                        *args, **kws):   
+    if  by_variable:
+        kws['X'] = set_vars_to_medium(controlID, kws['X'])
+        extra_params = None
+    else:
+        control_Directioni = np.array(control_direction.copy())
+        control_Directioni[controlID] = 0.0
+        extra_params = {"control_Direction": control_Directioni}
     
     return call_eval(training_namelist, namelist,
-                     name + '/Without'+ str(controlID), extra_params, hyper = False,
+                     name + '/Without', extra_params, 
+                     hyper = False,
                      *args, **kws)
 
 def Potential_limitation(training_namelist, namelist,
-                        controlID, name, control_direction, *args, **kws):  
+                        controlID, name, control_direction, 
+                        *args, **kws):  
     info = read_variables_from_namelist(training_namelist) 
     
     Others = Without_limitation(training_namelist, namelist, controlID, name, control_direction,
@@ -79,7 +106,7 @@ def Potential_limitation(training_namelist, namelist,
         ens_no = Control.coord('realization').points[r]
         filename = info['dir_outputs'] + '/samples/' + \
                    info['filename_out'] + '/' + name + \
-                   '/Potential_' + str(controlID) + '/'
+                   '/Potential/'
         makeDir(filename) 
         filename = filename  + 'sample-pred' + str(ens_no) + '.nc'
         #if os.path.exists(filename):
@@ -95,25 +122,22 @@ def Potential_limitation(training_namelist, namelist,
     return  outs
 
 def Potential_climateology_limitation(training_namelist, namelist,
-                        controlID, name, control_direction, *args, **kws):   
+                        controlID, name, control_direction, 
+                        *args, **kws):   
     
     info = read_variables_from_namelist(training_namelist) 
     Control = Standard_limitation(training_namelist, namelist,
                                   controlID, name, control_direction,
                                   *args, **kws)[0]   
 
-    control_Directioni = np.array(control_direction.copy())
-    control_Directioni[controlID] = 0.0
-    
-    extra_params = {"control_Direction": control_Directioni}
-    
-    Others = Without_limitation(training_namelist, namelist, controlID, name, control_direction,*args, **kws)[0]   
+    Others = Without_limitation(training_namelist, namelist, controlID, 
+                                name, control_direction,*args, **kws)[0]   
 
     def for_realization(r):
         ens_no = Control.coord('realization').points[r]
         filename = info['dir_outputs'] + '/samples/' + \
                    info['filename_out'] + '/' + name + \
-                   '/Potential_climatology' + str(controlID) + '/'
+                   '/Potential_climatology/'
         makeDir(filename) 
         filename = filename  + 'sample-pred' + str(ens_no) + '.nc'
         if os.path.exists(filename):
@@ -142,28 +166,40 @@ def Potential_climateology_limitation(training_namelist, namelist,
 
  
 def Sensitivity_limitation(training_namelist, namelist,
-                        controlID, name, control_direction, *args, **kws):   
+                        controlID, name, control_direction, by_variable = False, 
+                        *args, **kws):   
     
-    control_Directioni = np.array(control_direction.copy())
-    control_Directioni[controlID] *= 1.01
-    extra_params = {"control_Direction": control_Directioni}
+    info = read_variables_from_namelist(training_namelist) 
+    if by_variable:
+        if isinstance(controlID, int):
+            controlID = [controlID]
+        for id in controlID:
+            kws['X'][:,id] *= 1.01
+        extra_params =  None
+    else:
+        control_Directioni = np.array(control_direction.copy())
+        control_Directioni[controlID] *= 1.01
+        extra_params = {"control_Direction": control_Directioni}
 
     Plus = call_eval(training_namelist, namelist,
-                     name + '/Plus1pc_'+ str(controlID), extra_params, hyper = False,
+                     name + '/Plus1pc_', extra_params, hyper = False,
                      *args, **kws)
-
-    control_Directioni[controlID] /= (1.01 * 1.01)
-    extra_params = {"control_Direction": control_Directioni}
+    if by_variable:
+        for id in controlID:
+            kws['X'][:,id] /= (1.01 * 1.01)
+    else:
+        control_Directioni[controlID] /= (1.01 * 1.01)
+        extra_params = {"control_Direction": control_Directioni}
 
     Minus = call_eval(training_namelist, namelist,
-                     name + '/Minus1pc_'+ str(controlID), extra_params, hyper = False,
+                     name + '/Minus1pc_', extra_params, hyper = False,
                      *args, **kws)
 
     def for_realization(r):
-        ens_no = Control[0].coord('realization').points[r]
+        ens_no = Plus.coord('realization').points[r]
         filename = info['dir_outputs'] + '/samples/' + \
                    info['filename_out'] + '/' + name + \
-                   '/Sensitivity' + str(controlID) + '/'
+                   '/Sensitivity/'
         makeDir(filename) 
         filename = filename  + 'sample-pred' + str(ens_no) + '.nc'
         if os.path.exists(filename):
@@ -174,8 +210,11 @@ def Sensitivity_limitation(training_namelist, namelist,
         return out
     
     outs = [for_realization(r) for r in range(Plus.shape[0])]
-    outs = iris.cube.CubeList(outs).merge_cube()
-    
+    #set_trace()
+    try:
+        outs = iris.cube.CubeList(outs).merge_cube()
+    except:
+        set_trace()
     return outs
  
 def make_time_series(cube, name, output_path, percentile = None, cube_assess = None, 
@@ -194,7 +233,7 @@ def make_time_series(cube, name, output_path, percentile = None, cube_assess = N
      
     if os.path.isfile(lock_file) and grab_old:    
         return out_dir
-    
+     
     if cube_assess is None: cube_assess = cube
     cube = add_bounds(cube)
     cube_assess = add_bounds(cube_assess)
@@ -290,7 +329,7 @@ def run_experiment(training_namelist, namelist, control_direction,
                    output_dir, output_file, fig_dir, 
                    name = '', time_series_percentiles = None, 
                    limitation_types = None, controls_to_plot = None, var_lims_to_plot = None,
-                   plot_evaluation_plots = None, *args, **kws):
+                   var_lims_names = None, plot_evaluation_plots = None, *args, **kws):
     if plot_evaluation_plots is None:
         if "baseline" in name: 
             run_only = False
@@ -362,30 +401,33 @@ def run_experiment(training_namelist, namelist, control_direction,
                 limitation_types_funs += [Potential_climateology_limitation]
             if ltype == 'sensitivity':
                 limitation_types_funs += [Sensitivity_limitation]
+        def perform_limitations(elements_to_plot, element_names, by_variable = False):
+            if elements_to_plot is not None:
+                if element_names is None or len(element_names) < len(elements_to_plot):
+                    element_names = [intList_to_str(i) for i in elements_to_plot]
+                element_names = element_names[0:len(elements_to_plot)]
         
-        if controls_to_plot is not None:
-            if control_names is None or len(control_names) < len(controls_to_plot): 
-                control_names = [srt(i) for i in controls_to_plot]
-            control_names = control_names[0:len(controls_to_plot)]
-            for ltype, FUN in zip(limitation_types,limitation_types_funs):
-                limitation = [FUN(training_namelist, namelist, i, 
-                              name + '/' + cname, control_direction, *args,
-                              Y = Y, X = X, lmask = lmask, scalers = scalers, 
-                                  cube_assess = Control[0], **kws) \
-                            for i, cname in zip(controls_to_plot, control_names)]
-                
-                if plot_control_maps:
-                    plot_ensemble_maps(limitation, titles = control_names,
-                                       control_colours = control_colours,
-                                       output_path = fig_dir + \
-                                                ltype + 'controls_maps.png')
-                
-                limitation_TS = np.array([make_both_time_series(time_series_percentiles, \
-                                                            cube, \
-                                                            ltype + '-' + name, out_dir_ts, \
-                                                            grab_old = grab_old) \
-                                   for cube, name in zip(limitation, control_names)])
-            
+                for ltype, FUN in zip(limitation_types,limitation_types_funs):
+                    limitation = [FUN(training_namelist, namelist, i, 
+                                      name + '/' + cname, control_direction, *args,
+                                      Y = Y, X = X, lmask = lmask, scalers = scalers, 
+                                      cube_assess = Control[0], by_variable = by_variable,
+                                      **kws) \
+                                  for i, cname in zip(elements_to_plot, element_names)]
+                  
+                    if plot_control_maps:
+                        plot_ensemble_maps(limitation, titles = element_names,
+                                           control_colours = control_colours,
+                                           output_path = fig_dir + \
+                                                    ltype + 'controls_maps.png')
+                    
+                    limitation_TS = \
+                        np.array([make_both_time_series(time_series_percentiles, \
+                                                        cube, ltype + '-' + name, out_dir_ts, \
+                                                        grab_old = grab_old) \
+                                  for cube, name in zip(limitation, element_names)])
+        perform_limitations(var_lims_to_plot, var_lims_names, True)
+        perform_limitations(controls_to_plot, control_names)
         open(temp_file, 'a').close() 
 
     
