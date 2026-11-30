@@ -1,0 +1,105 @@
+## model info
+regions:: ['Pantanal']
+model_title::  'Pantanal_paper3'
+
+## input data paths and filenames
+dir_training:: "data/data/driving_data_base/Pantanal/nrt/era5_monthly/"
+#dir_training:: "C:/BASE/Data/Pantanal/monthly_era5/"
+
+
+y_filen:: "Fire_fraction_Pantanal.nc"
+CA_filen:: None
+
+x_filen_list:: "precip"                                 #0
+x_filen_list:: "max_consec_dry"                         #1
+x_filen_list:: "tas_max"                                #2
+x_filen_list:: "hurs_min"                               #3
+x_filen_list:: "Agriculture_fraction_Pantanal"          #4
+x_filen_list:: "Pasture_fraction_Pantanal"              #5
+x_filen_list:: "Forest_fraction_Pantanal"               #6
+x_filen_list:: "Grassland_fraction_Pantanal"            #7
+x_filen_list:: "Savanna_fraction_Pantanal"              #8
+x_filen_list:: "TV_CFUEL_CORRECTED_MAP"                 #9
+x_filen_list:: "rural_population_regridded_to_era5"     #10
+x_filen_list:: "urban_population_regridded_to_era5"     #11
+x_filen_list:: "Wetland_fraction_Pantanal"              #12
+x_filen_list:: "monthly_cg_strokes"                     #13
+x_filen_list:: "change_Wetland_fraction_Pantanal.nc"    #14
+x_filen_list:: "change_Forest_fraction_Pantanal.nc"     #15
+x_filen_list:: "roadDensity"                            #16
+
+Y_scale:: 0.01
+
+## Model info
+model_class:: ConFire
+priors:: {'pname': "link-qSpread_mu",'np': 1, 'dist': 'Normal', 'mu': 1.0, 'sigma': 0.5}
+priors:: {'pname': "link-qSpread_sigma",'np': 1, 'dist': 'HalfNormal', 'sigma': 0.5}
+
+control_names:: ['Fuel','Moisture', 'Suppression', 'Ignitions']
+priors:: {'pname': "control_Direction", 'value': [1, 1, 1, 1]}
+priors:: {'pname': "controlID", 'value': [[6, 7, 8, 12, 14], [0, 1, 2, 6, 8, 14], [4, 5, 12], [4, 5, 10, 13]]}
+priors:: {'pname': "driver_Direction", 'value': [[1, 1, 1, 1, 1], [-1, -1, 1, -1, -1, 1], [-1, -1, -1], [1, 1, 1, 1]]}
+priors:: {'pname': "x0",'np': 4, 'dist': 'Normal', 'mu': 0.0, 'sigma': 10.0}
+
+#betas
+priors:: {'pname': "betas",'np': 5, 'dist': 'LogNormal', 'mu': 0.0, 'sigma': 2.0}
+priors:: {'pname': "betas",'np': 6, 'dist': 'LogNormal', 'mu': 0.0, 'sigma': 2.0}
+priors:: {'pname': "betas",'np': 3, 'dist': 'LogNormal', 'mu': 0.0, 'sigma': 2.0}
+priors:: {'pname': "betas",'np': 4, 'dist': 'LogNormal', 'mu': 0.0, 'sigma': 2.0}
+#powers
+priors:: {'pname': "powers",'np': 5, 'dist': 'LogNormal', 'mu': 1.0, 'sigma': 2.0}
+priors:: {'pname': "powers",'np': 6, 'dist': 'LogNormal', 'mu': 1.0, 'sigma': 2.0}
+priors:: {'pname': "powers",'np': 3, 'dist': 'LogNormal', 'mu': 1.0, 'sigma': 2.0}
+priors:: {'pname': "powers",'np': 4, 'dist': 'LogNormal', 'mu': 1.0, 'sigma': 2.0}
+
+
+### optimization info
+inference_step_type:: "metropolis"
+link_func_class:: MaxEnt
+niterations:: 1000
+cores:: 10
+
+fraction_data_for_sample:: 0.000000000000001
+min_data_points_for_sample:: 10000
+
+
+#subset_function:: sub_year_months
+#subset_function_args:: {'months_of_year': [5, 6, 7, 8]}
+#subset_function:: sub_year_range
+#subset_function_args:: {'year_range': [2010, 2026]}
+
+grab_old_trace::  True # set to True till you get the code running. 
+                      # Then set to False when you start adding in new response curves
+### output info
+dir_outputs:: 'outputs/outputs_scratch/'
+
+## evaluation info
+y_filen_eval:: 'Fire_fraction_Pantanal.nc'
+#subset_function_eval:: sub_year_range
+#subset_function_args_eval:: {'year_range': [2024, 2026]}
+#subset_function_eval:: sub_year_months
+#subset_function_args_eval:: {'months_of_year': [4,5, 6, 7, 8]}
+plot_drivers :: True
+sample_for_plot:: 100
+#if it doenst work delte the sample folder and generate again
+
+plot_control_maps:: True
+control_colours:: ['gradient_red', 'gradient_purple', 'gradient_greys', 'gradient_teal']
+levels:: [0, 0.01, 0.03, 0.1, 0.3, 0.5, 1.0] 
+dlevels:: [-20, -10, -5, -2, -1, -0.1, 0.1, 1, 2, 5, 10, 20]
+cmap:: 'gradient_red' 
+dcmap:: 'diverging_TealOrange'
+dir_projecting:: "data/data/driving_data_base/<<region>>/nrt/era5_monthly/"
+#dir_projecting:: "C:/BASE/Data/<<region>>/monthly_era5/"
+parallelize:: True
+
+## experiment info
+limitation_types:: ['sensitivity', 'standard', 'potential']
+controls_to_plot:: [0, 1, 2, 3]
+var_lims_names:: ["Wetland", "Climate"]
+var_lims_to_plot:: [12, [0,1,2,3,13]]
+
+time_series_percentiles:: [0.0, 95.0]
+max_no_ensembles:: 20
+plot_evaluation_plots: False
+#python run_ConFLAME.py namelists/nrt-attribution-base.txt
