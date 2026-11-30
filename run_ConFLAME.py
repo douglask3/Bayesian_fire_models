@@ -97,7 +97,7 @@ def Potential_limitation(training_namelist, namelist,
     Others = Without_limitation(training_namelist, namelist, controlID, name, control_direction,
                               *args, **kws) 
     Control = call_eval(training_namelist, namelist,
-                     name + '/control', hyper = False,
+                     name + '/non_Stochastic', hyper = False,
                      *args, **kws)
     
     def for_realization(r):
@@ -210,11 +210,8 @@ def Sensitivity_limitation(training_namelist, namelist,
         return out
     
     outs = [for_realization(r) for r in range(Plus.shape[0])]
-    #set_trace()
-    try:
-        outs = iris.cube.CubeList(outs).merge_cube()
-    except:
-        set_trace()
+    
+    outs = iris.cube.CubeList(outs).merge_cube()
     return outs
  
 def make_time_series(cube, name, output_path, percentile = None, cube_assess = None, 
@@ -344,20 +341,19 @@ def run_experiment(training_namelist, namelist, control_direction,
             output_file + name).replace('/', '_') + '.txt'
     #if os.path.isfile(temp_file): return None
 
-    figName = fig_dir + '/' + name + 'control_TS'
-    makeDir(figName + '/')
+    makeDir(fig_dir + '/')
      
-    Evaluate, Y, X, lmask, scalers  = call_eval(training_namelist, namelist,
-                        name + '/Evaluate', run_only = run_only, return_inputs = True,
-                        filename_out_ext = 'stochastic', fig_dir = fig_dir, 
+    Stochastic, Y, X, lmask, scalers  = call_eval(training_namelist, namelist,
+                        name + '/Stochastic', run_only = run_only, return_inputs = True,
+                        filename_out_ext = 'Stochastic', fig_dir = fig_dir, 
                         test_eg_cube = True,
                         *args, **kws)
     
 
-    Control, Y, X, lmask, scalers  = call_eval(training_namelist, namelist,
-                        name + '/control', run_only = run_only, return_inputs = True, 
+    non_Stochastic, Y, X, lmask, scalers  = call_eval(training_namelist, namelist,
+                        name + '/non_Stochastic', run_only = run_only, return_inputs = True, 
                         Y = Y, X = X, lmask = lmask, scalers = scalers,
-                        sample_error = False, filename_out_ext = 'none_stochastic',
+                        sample_error = False, filename_out_ext = 'non_Stochastic',
                         fig_dir = fig_dir,
                         test_eg_cube = True,
                         *args, **kws)
@@ -367,7 +363,7 @@ def run_experiment(training_namelist, namelist, control_direction,
     out_dir_ts = output_dir +'/time_series/' +  output_file + '/' + name
 
     try:
-        obs = Control[1].copy()
+        obs = non_Stochastic[1].copy()
         obs.data[~obs.data.mask] = Y
         out_dir_samples = output_dir + '/samples/' +  output_file + '/' + name +  \
                         '/observation.nc'
@@ -378,15 +374,15 @@ def run_experiment(training_namelist, namelist, control_direction,
     except:
         pass
     
-    evaluate_TS = make_both_time_series(time_series_percentiles, Evaluate[0], 'Evaluate', 
+    make_both_time_series(time_series_percentiles, Stochastic[0], 'Stochastic', 
                                         out_dir_ts,
-                                        cube_assess = Control[0], grab_old = grab_old)
-
+                                        cube_assess = non_Stochastic[0], grab_old = grab_old)
     
     
-    control_TS = make_both_time_series(time_series_percentiles, Control[0], 'Control', 
+    
+    make_both_time_series(time_series_percentiles, non_Stochastic[0], 'non_Stochastic', 
                                        out_dir_ts,
-                                       cube_assess = Control[0], grab_old = grab_old)
+                                       cube_assess = non_Stochastic[0], grab_old = grab_old)
     
 
     if limitation_types is not None:
@@ -406,12 +402,19 @@ def run_experiment(training_namelist, namelist, control_direction,
                 if element_names is None or len(element_names) < len(elements_to_plot):
                     element_names = [intList_to_str(i) for i in elements_to_plot]
                 element_names = element_names[0:len(elements_to_plot)]
-        
+                
+                if by_variable:
+                    element_names = ['Variables-' + i for i in element_names]
+                else:
+                    element_names = ['Control-' + i for i in element_names]
+                    
+                 
                 for ltype, FUN in zip(limitation_types,limitation_types_funs):
                     limitation = [FUN(training_namelist, namelist, i, 
                                       name + '/' + cname, control_direction, *args,
                                       Y = Y, X = X, lmask = lmask, scalers = scalers, 
-                                      cube_assess = Control[0], by_variable = by_variable,
+                                      cube_assess = non_Stochastic[0], 
+                                      by_variable = by_variable,
                                       **kws) \
                                   for i, cname in zip(elements_to_plot, element_names)]
                   
@@ -573,7 +576,7 @@ def run_ConFire(namelist):
         controls_to_plot = select_from_info('controls_to_plot', 
                                             range(len(control_direction)))
         var_lims_to_plot  = select_from_info('var_lims_to_plot', None)
-
+        var_lims_names = select_from_info('var_lims_names', None)  
         if experiments is not None:
 
             experiment_dirs  = select_from_info('experiment_dir')
@@ -615,6 +618,7 @@ def run_ConFire(namelist):
                           limitation_types = limitation_types, 
                           controls_to_plot = controls_to_plot,
                           var_lims_to_plot = var_lims_to_plot,
+                          var_lims_names = var_lims_names, 
                           dir=dir,
                           experiment_type = expt,
                           y_filen=yfile,
