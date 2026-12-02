@@ -298,14 +298,14 @@ def train_MaxEnt_model(y_filen, x_filen_list, CA_filen = None, model_class = FLA
     namelist_path = dir_outputs + 'namelist-' + filename_out + '-' + namelist.split('/')[-1]
     shutil.copy(namelist, namelist_path)
     dir_outputs_figs = combine_path_and_make_dir(dir_outputs, 'figs')
-    
+    dir_outputs_figs = combine_path_and_make_dir(dir_outputs_figs, 'drivers')
     if plot_drivers:
         plot_netcdf_files([y_filen] + x_filen_list, dir, 
-                          dir_outputs_figs + '/drivers_mask.png', False, True)
+                          dir_outputs_figs + '/mask.png', False, True)
         plot_netcdf_files([y_filen] + x_filen_list, dir, 
-                          dir_outputs_figs + '/drivers_annual_average.png')
+                          dir_outputs_figs + '/annual_average.png')
         plot_netcdf_files([y_filen] + x_filen_list, dir, 
-                          dir_outputs_figs + '/drivers_when_max_fire.png', True)
+                          dir_outputs_figs + '/when_max_fire.png', True)
     
     print("====================")
     print("Optimization started")
