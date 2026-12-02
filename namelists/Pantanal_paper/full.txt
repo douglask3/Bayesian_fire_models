@@ -1,6 +1,6 @@
 ## model info
 regions:: ['Pantanal']
-model_title::  'Pantanal_paper3'
+model_title::  'Pantanal_paper4'
 
 ## input data paths and filenames
 dir_training:: "data/data/driving_data_base/Pantanal/nrt/era5_monthly/"
